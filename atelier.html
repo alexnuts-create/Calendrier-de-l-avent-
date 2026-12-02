@@ -680,8 +680,7 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;border:1.5px s
         fig.classList.add("vide");
         fig.innerHTML = haut + `<div class="t-qr">${L.length ? "Lien à corriger" : "Lien à ajouter"}</div><figcaption>&nbsp;</figcaption>`;
       } else {
-        const url = contenu(j, base);
-        fig.innerHTML = haut + `<div class="t-qr">${QR.svg(url, { ecl: niveau(url).ecl, border: 4 })}</div><figcaption>${L.length > 1 ? L.length + " surprises !" : "Scanne-moi !"}</figcaption>`;
+        const url = contenu(j, base);fig.innerHTML = haut + `<div class="t-qr">${QR.svg(url, { ecl: niveau(url).ecl, border: 4 })}</div><figcaption>Scanne-moi !</figcaption>`;
         const a = document.createElement("a");
         a.className = "tester"; a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Tester le lien";
         fig.append(a);
