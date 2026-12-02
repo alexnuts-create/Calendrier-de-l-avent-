@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b241a">
+<title>Calendrier de l'Avent</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23e2b24f' d='M24 4l5.9 12.1 13.3 1.9-9.6 9.4 2.3 13.2L24 34.4l-11.9 6.2 2.3-13.2L4.8 18l13.3-1.9z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,500&display=swap" rel="stylesheet">
+
+<script>
+/* ===================== RÉGLAGES (les seules lignes à modifier) =====================
+   Les liens ne sont PAS dans ce fichier : ils sont cachés dans les QR codes,
+   que tu crées avec atelier.html. Personne ne peut donc les voir à l'avance. */
+const REGLAGES = {
+  prenom: "",          // ex. "Marie" → affiche « Le calendrier de l'Avent de Marie »
+  annee: 2026,
+  verifierDate: true,  // true : une case ne s'ouvre pas avant son jour, même en scannant son QR code
+  ouvrirDansBrave: true // true : les vidéos et les sites s'ouvrent dans Brave (Android : seulement s'il est installé)
+};
+/* =================================================================================== */
+</script>
+
+<style>
+/* VOICE  : tendre et festif, un cadeau fait main.
+   IDEA   : un vrai calendrier de l'Avent en carton, avec ses portes prédécoupées.
+   PICTURE: le plateau rouge et or, 24 portes de tailles variées qui pivotent sur leur charnière.
+   COLOUR : nuit vert sapin, rouge baie, or, crème ; neige blanche.
+   TYPE   : Fraunces (titres, chiffres) + police système ; LAYOUT : titre court, plateau au centre. */
+:root{
+  --nuit:#0b241a; --rouge:#a8202a; --rouge-vif:#c8323b; --rouge-fonce:#6e1118;
+  --vert:#1f5b3c; --or:#e2b24f; --or-clair:#f5dc9a; --or-fonce:#b9872a;
+  --creme:#fbf3e3; --encre:#2a1a14;
+  --titre:"Fraunces", Georgia, "Times New Roman", serif;
+  --texte:system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;color:var(--creme);font:16px/1.55 var(--texte);overflow-x:clip;background:var(--nuit)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(120% 70% at 50% 0%,#1d4d36 0%,var(--nuit) 55%,#06150e 100%)}
+#neige{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+
+header{text-align:center;padding:clamp(28px,6vw,56px) 18px 22px;max-width:760px;margin:0 auto}
+.mois{margin:0 0 10px;font:600 15px/1 var(--texte);color:var(--or-clair)}
+h1{margin:0;font:800 clamp(34px,7.5vw,54px)/1.05 var(--titre);text-wrap:balance}
+h1 .pour{display:block;margin-top:6px;font-style:italic;font-weight:500;font-size:.7em;color:var(--or)}
+.consigne{max-width:32em;margin:14px auto 0;color:#eadfc8}
+.progres{max-width:300px;margin:18px auto 0}
+.barre{height:8px;border-radius:99px;background:rgba(255,255,255,.13);overflow:hidden}
+.barre span{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--or-fonce),var(--or-clair));transition:width .9s ease}
+.progres p{margin:8px 0 0;font-size:15px;color:var(--or-clair)}
+
+.plateau{position:relative;max-width:980px;margin:6px auto 0;padding:clamp(12px,3vw,28px);border-radius:18px;
+  background-color:#9b1d26;
+  background-image:radial-gradient(circle at 20% 30%,rgba(245,220,154,.28) 0 1.4px,transparent 2px),
+    radial-gradient(circle at 70% 80%,rgba(245,220,154,.2) 0 1px,transparent 1.6px),
+    radial-gradient(circle at 45% 60%,rgba(255,255,255,.14) 0 1px,transparent 1.6px),
+    linear-gradient(170deg,#b3242e,#86161f);
+  background-size:46px 46px,33px 33px,27px 27px,100% 100%;
+  box-shadow:0 30px 70px rgba(0,0,0,.5),inset 0 0 0 3px var(--or),inset 0 0 0 7px #7e141c,inset 0 0 0 8px rgba(245,220,154,.55)}
+.page{padding:0 max(3vw,10px) 28px}
+.cadre{container-type:inline-size}
+.grille{--cols:4;--gap:8px;display:grid;gap:var(--gap);grid-auto-flow:dense;
+  grid-template-columns:repeat(var(--cols),minmax(0,1fr));
+  grid-auto-rows:80px;grid-auto-rows:calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols))}
+@media (min-width:640px){.grille{--cols:6;--gap:12px}}
+@media (max-width:339px){.grille{--cols:3}}
+.g{grid-column:span 2;grid-row:span 2}.l{grid-column:span 2}.h{grid-row:span 2}
+
+.case{position:relative;padding:0;border:0;margin:0;background:none;color:inherit;font:inherit;cursor:pointer;
+  border-radius:10px;perspective:1500px;perspective-origin:0 50%;container-type:size;-webkit-tap-highlight-color:transparent}
+.case:focus-visible{outline:3px solid var(--or-clair);outline-offset:3px}
+.dedans{position:absolute;inset:0;border-radius:10px;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(circle at 50% 42%,#6a231b 0%,#2a0b0c 72%);
+  box-shadow:inset 0 6px 16px rgba(0,0,0,.75),inset 0 0 0 2px rgba(0,0,0,.4)}
+.dedans svg{width:50cqmin;height:50cqmin;filter:drop-shadow(0 0 10px rgba(245,220,154,.5))}
+.revoir{display:none;position:absolute;bottom:7%;left:0;right:0;text-align:center;font:600 13px/1 var(--texte);color:var(--or-clair)}
+@container (min-width:100px) and (min-height:100px){.revoir{display:block}.dedans svg{margin-bottom:12%}}
+.porte{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d;
+  transition:transform 1.1s cubic-bezier(.3,1.25,.45,1)}
+.face,.dos{position:absolute;inset:0;border-radius:10px;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.face{display:grid;place-items:center;box-shadow:0 3px 0 rgba(0,0,0,.28),0 7px 14px rgba(0,0,0,.3)}
+.face::before{content:"";position:absolute;inset:5px;border:2px dashed var(--perfo);border-radius:7px}
+.dos{transform:rotateY(180deg);background:linear-gradient(90deg,#d9c9a6,#efe3c8);box-shadow:inset 0 0 0 2px rgba(0,0,0,.08)}
+.ouverte .porte{transform:rotateY(-96deg)}
+.ouverte{z-index:1}
+.num{position:relative;font:800 28px/1 var(--titre);font-size:44cqmin}
+
+.p-creme .face{background:linear-gradient(160deg,#fffaf0,#ecdcbc);color:var(--rouge);--perfo:rgba(168,32,42,.35)}
+.p-rouge .face{background:radial-gradient(circle at 30% 20%,#dc4a52,#a8202a 72%);color:var(--or-clair);--perfo:rgba(245,220,154,.5)}
+.p-vert .face{background:linear-gradient(160deg,#2f7a52,#18492f);color:var(--creme);--perfo:rgba(251,243,227,.35)}
+.p-or .face{background:linear-gradient(160deg,#f3d27a,#c9952e);color:var(--rouge-fonce);--perfo:rgba(110,17,24,.3)}
+.p-raye .face{background:repeating-linear-gradient(135deg,#fbf3e3 0 9px,#c8323b 9px 18px);color:var(--rouge);--perfo:transparent}
+.p-raye .num{display:grid;place-items:center;width:62cqmin;height:62cqmin;border-radius:50%;font-size:32cqmin;
+  background:var(--creme);box-shadow:0 2px 6px rgba(0,0,0,.3)}
+
+.marque{position:absolute;right:9%;bottom:9%;width:17px;height:17px;opacity:.75}
+.p-raye .marque{width:22px;height:22px;padding:3px;border-radius:50%;background:var(--creme);opacity:1;color:var(--rouge-fonce)}
+.verrouillee .face{filter:saturate(.8) brightness(.9)}
+.aujourdhui .face{animation:lueur 2.2s ease-in-out infinite}
+@keyframes lueur{0%,100%{box-shadow:0 0 0 2px var(--or-clair),0 0 14px 2px rgba(245,220,154,.5)}
+  50%{box-shadow:0 0 0 3px var(--or-clair),0 0 30px 9px rgba(245,220,154,.85)}}
+.jourj{display:none;position:absolute;top:9%;left:50%;transform:translateX(-50%);white-space:nowrap;
+  padding:3px 9px;border-radius:99px;background:var(--or);color:var(--rouge-fonce);font:700 13px/1.2 var(--texte)}
+@container (min-width:96px){.aujourdhui .jourj{display:block}}
+
+footer{max-width:640px;margin:0 auto;padding:26px 18px 40px;text-align:center;color:#cdbfa3;font-size:15px}
+
+/* Fenêtre */
+.voile{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;
+  background:rgba(4,14,9,.74);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
+  opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+.voile.ouvert{opacity:1;visibility:visible}
+.carte{width:min(580px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;
+  border-radius:16px;background:var(--creme);color:var(--encre);box-shadow:0 30px 80px rgba(0,0,0,.55);
+  transform:translateY(18px) scale(.97);transition:transform .3s}
+.voile.ouvert .carte{transform:none}
+.carte-tete{position:relative;padding:18px 62px 16px 20px;color:var(--creme);
+  background:radial-gradient(circle at 15% 30%,rgba(245,220,154,.25) 0 1.4px,transparent 2px) 0 0/34px 34px,linear-gradient(160deg,#b3242e,#86161f)}
+.carte-tete h2{margin:0;font:800 30px/1.08 var(--titre)}
+.carte-tete p{margin:4px 0 0;font-size:15px;color:var(--or-clair)}
+.fermer{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;border-radius:50%;cursor:pointer;
+  background:rgba(0,0,0,.2);color:var(--creme);font:400 28px/1 var(--texte)}
+.fermer:focus-visible,.bouton:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.carte-corps{padding:20px}
+.mot{margin:0 0 16px;font:italic 500 21px/1.4 var(--titre);color:var(--rouge-fonce);white-space:pre-line}
+.video{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.site{display:flex;align-items:center;gap:14px;padding:16px;border-radius:12px;background:#f1e3c6}
+.site svg{flex:none;width:44px;height:44px}
+.site strong{display:block;font:700 18px/1.25 var(--titre);color:var(--rouge-fonce);overflow-wrap:anywhere}
+.site span{font-size:15px;color:#6b5646}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.bouton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;
+  border:0;border-radius:999px;cursor:pointer;text-decoration:none;font:700 16px/1.2 var(--texte);
+  background:var(--rouge);color:var(--creme);box-shadow:0 4px 0 var(--rouge-fonce)}
+.bouton:active{transform:translateY(2px);box-shadow:0 2px 0 var(--rouge-fonce)}
+.bouton.second{background:transparent;color:var(--rouge);box-shadow:inset 0 0 0 2px var(--rouge)}
+.grand-chiffre{font:800 64px/1 var(--titre);color:var(--rouge);margin:4px 0 8px}
+.carte-corps p{margin:0 0 10px}
+
+.confetti{position:fixed;top:30vh;left:50%;width:9px;height:14px;z-index:30;pointer-events:none;border-radius:2px;
+  animation:eclat var(--d) cubic-bezier(.15,.7,.35,1) forwards}
+@keyframes eclat{0%{transform:translate(0,0) rotate(0)}30%{opacity:1}
+  100%{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
+
+@media (prefers-reduced-motion:reduce){
+  .porte,.carte,.voile,.barre span{transition:none}
+  .aujourdhui .face{animation:none;box-shadow:0 0 0 3px var(--or-clair)}
+  #neige,.confetti{display:none}
+}
+</style>
+</head>
+<body>
+<canvas id="neige" aria-hidden="true"></canvas>
+
+<header>
+  <p class="mois" id="mois">Décembre</p>
+  <h1 id="titre">Le calendrier de l'Avent</h1>
+  <p class="consigne">Chaque jour, scanne le QR code du jour avec l'appareil photo de ton téléphone : ta case s'ouvrira ici.</p>
+  <div class="progres">
+    <div class="barre"><span id="barre"></span></div>
+    <p id="compte" aria-live="polite">0 case ouverte sur 24</p>
+  </div>
+</header>
+
+<div class="page">
+  <main class="plateau">
+    <div class="cadre"><div class="grille" id="grille"></div></div>
+  </main>
+</div>
+
+<footer>Astuce : ajoute cette page à ton écran d'accueil pour la retrouver facilement. Si une case se referme, il suffit de rescanner son QR code.</footer>
+
+<div class="voile" id="voile" aria-hidden="true">
+  <div class="carte" role="dialog" aria-modal="true" aria-labelledby="fenetre-titre">
+    <div class="carte-tete">
+      <h2 id="fenetre-titre"></h2>
+      <p id="fenetre-sous"></p>
+      <button class="fermer" id="fermer" type="button" aria-label="Fermer">×</button>
+    </div>
+    <div class="carte-corps" id="fenetre-corps"></div>
+  </div>
+</div>
+
+<script>
+{
+  const R = Object.assign({ prenom: "", annee: new Date().getFullYear(), verifierDate: true, ouvrirDansBrave: false }, (typeof REGLAGES !== "undefined" && REGLAGES) || {});
+  const CLE = "calendrier-avent-" + R.annee;
+  // Ordre choisi pour que la grille soit pleine sur téléphone (3 ou 4 colonnes) comme sur ordinateur (6 colonnes)
+  const ORDRE = [11, 20, 18, 6, 4, 15, 10, 13, 2, 19, 21, 16, 8, 22, 9, 5, 23, 3, 24, 17, 1, 12, 14, 7];
+  const FORME = { 24: "g", 6: "g", 1: "l", 13: "l", 20: "l", 8: "h", 17: "h", 11: "h" };
+  const STYLE = { 1: "raye", 2: "raye", 3: "creme", 4: "rouge", 5: "raye", 6: "or", 7: "vert", 8: "rouge", 9: "or", 10: "creme", 11: "raye", 12: "or", 13: "creme", 14: "rouge", 15: "vert", 16: "vert", 17: "creme", 18: "vert", 19: "or", 20: "creme", 21: "rouge", 22: "raye", 23: "or", 24: "vert" };
+
+  // Petites illustrations dorées qui apparaissent derrière les portes
+  const OR = "#f1cf72", CREME = "#fbf3e3", ROUGE = "#d8434b";
+  const ICONES = [
+    `<path fill="${OR}" d="M24 4l5.9 12.1 13.3 1.9-9.6 9.4 2.3 13.2L24 34.4l-11.9 6.2 2.3-13.2L4.8 18l13.3-1.9z"/>`,
+    `<path fill="${OR}" d="M24 4l10 14h-5l8 11h-6l9 11H8l9-11h-6l8-11h-5z"/><rect x="21" y="40" width="6" height="5" rx="1" fill="${CREME}"/>`,
+    `<rect x="9" y="24" width="30" height="19" rx="2" fill="${OR}"/><rect x="6" y="17" width="36" height="8" rx="2" fill="${OR}"/><rect x="22" y="17" width="4" height="26" fill="${ROUGE}"/><path fill="${ROUGE}" d="M24 17c-3-7-12-9-12-3 0 3 6 3 12 3zm0 0c3-7 12-9 12-3 0 3-6 3-12 3z"/>`,
+    `<path d="M24 6v6" stroke="${CREME}" stroke-width="2" fill="none"/><rect x="20" y="10" width="8" height="5" rx="1" fill="${CREME}"/><circle cx="24" cy="29" r="14" fill="${OR}"/><path d="M10.5 31h27" stroke="${ROUGE}" stroke-width="4"/><path d="M16 25a9 9 0 0 1 6-7" stroke="#fff" stroke-opacity=".7" stroke-width="2.5" stroke-linecap="round" fill="none"/>`,
+    `<g stroke="${CREME}" stroke-width="3" stroke-linecap="round" fill="none">${[0, 60, 120, 180, 240, 300].map(a => `<g transform="rotate(${a} 24 24)"><path d="M24 24V6M19 10l5 5 5-5"/></g>`).join("")}</g>`,
+    `<path d="M29 42V17a6.5 6.5 0 0 0-13 0" stroke="${CREME}" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M29 42V17a6.5 6.5 0 0 0-13 0" stroke="${ROUGE}" stroke-width="6" stroke-dasharray="4 5" fill="none"/>`,
+    `<path fill="${OR}" d="M24 6a3 3 0 0 1 3 3v1.2c6 1.6 10 7 10 13.8v7l4 5H7l4-5v-7c0-6.8 4-12.2 10-13.8V9a3 3 0 0 1 3-3z"/><circle cx="24" cy="40" r="4" fill="${CREME}"/>`,
+    `<rect x="18" y="20" width="12" height="23" rx="2" fill="${CREME}"/><path d="M18 26h12" stroke="${ROUGE}" stroke-width="3"/><path fill="${OR}" d="M24 5c4 5 5 8 2.5 11a3.5 3.5 0 0 1-5 0C19 13 20 10 24 5z"/>`,
+    `<path fill="${ROUGE}" d="M16 10h16v18l-2 8c-1.5 5-6.5 7.5-11.5 6s-7.5-6.5-6-11.5L16 26z"/><rect x="14" y="5" width="20" height="8" rx="2" fill="${CREME}"/><circle cx="21" cy="34" r="2" fill="${CREME}"/>`
+  ];
+  const LECTURE = `<circle cx="24" cy="24" r="19" fill="${ROUGE}"/><path fill="${CREME}" d="M20 16l13 8-13 8z"/>`;
+  const icone = j => `<svg viewBox="0 0 48 48" aria-hidden="true">${ICONES[j === 24 ? 1 : (j * 4) % ICONES.length]}</svg>`;
+  const CADENAS = `<svg class="marque" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 10V8a5 5 0 0 1 10 0v2h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>`;
+  const QRMINI = `<svg class="marque" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm5 0h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3zM6 6h2v2H6zm10 0h2v2h-2zM6 16h2v2H6z"/></svg>`;
+
+  const $ = id => document.getElementById(id);
+  const grille = $("grille"), voile = $("voile");
+  let ouvertes = lire();
+
+  function lire() { try { return JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { return {}; } }
+  function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(ouvertes)); } catch (e) { /* mode privé : tant pis */ } }
+  const dateDu = j => new Date(R.annee, 11, j);
+  const estArrive = j => !R.verifierDate || new Date() >= dateDu(j);
+  const estAujourdhui = j => { const n = new Date(); return n.getFullYear() === R.annee && n.getMonth() === 11 && n.getDate() === j; };
+  const etat = j => ouvertes[j] ? "ouverte" : (estArrive(j) ? "a-scanner" : "verrouillee");
+
+  function dessiner(sauf) {
+    grille.innerHTML = ORDRE.map(j => {
+      const e = j === sauf ? "a-scanner" : etat(j);
+      const label = `${j} décembre, ` + (e === "ouverte" ? "ouverte" : e === "verrouillee" ? "pas encore disponible" : "à ouvrir avec son QR code");
+      return `<button type="button" class="case ${FORME[j] || ""} p-${STYLE[j]} ${e}${estAujourdhui(j) ? " aujourdhui" : ""}" data-jour="${j}" aria-label="${label}">
+        <span class="dedans">${icone(j)}<span class="revoir">Revoir</span></span>
+        <span class="porte"><span class="face"><span class="jourj">Aujourd'hui</span><span class="num">${j}</span>${e === "verrouillee" ? CADENAS : e === "a-scanner" ? QRMINI : ""}</span><span class="dos"></span></span>
+      </button>`;
+    }).join("");
+    majProgres();
+  }
+
+  function majProgres() {
+    const n = Object.keys(ouvertes).length;
+    $("barre").style.width = (n / 24 * 100) + "%";
+    $("compte").textContent = n === 24 ? "Joyeux Noël ! Les 24 cases sont ouvertes."
+      : `${n} case${n > 1 ? "s" : ""} ouverte${n > 1 ? "s" : ""} sur 24`;
+  }
+
+  // ---------- Fenêtre ----------
+  let dernierFocus = null;
+  function ouvrirFenetre(titre, sous, noeuds) {
+    $("fenetre-titre").textContent = titre;
+    $("fenetre-sous").textContent = sous;
+    const corps = $("fenetre-corps");
+    corps.replaceChildren(...noeuds);
+    dernierFocus = document.activeElement;
+    voile.classList.add("ouvert");
+    voile.setAttribute("aria-hidden", "false");
+    setTimeout(() => $("fermer").focus(), 50);
+  }
+  function fermerFenetre() {
+    voile.classList.remove("ouvert");
+    voile.setAttribute("aria-hidden", "true");
+    setTimeout(() => $("fenetre-corps").replaceChildren(), 260); // coupe la vidéo
+    if (dernierFocus && dernierFocus.focus) dernierFocus.focus();
+  }
+  $("fermer").addEventListener("click", fermerFenetre);
+  voile.addEventListener("click", e => { if (e.target === voile) fermerFenetre(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && voile.classList.contains("ouvert")) fermerFenetre(); });
+
+  function el(tag, attrs, texte) {
+    const n = document.createElement(tag);
+    for (const k in attrs || {}) n.setAttribute(k, attrs[k]);
+    if (texte != null) n.textContent = texte;
+    return n;
+  }
+
+  function youtube(url) {
+    try {
+      const u = new URL(url);
+      const h = u.hostname.replace(/^(www|m|music)\./, "");
+      let id = null;
+      if (h === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+      else if (h === "youtube.com" || h === "youtube-nocookie.com") {
+        if (u.pathname === "/watch") id = u.searchParams.get("v");
+        else { const m = u.pathname.match(/^\/(shorts|embed|live|v)\/([\w-]+)/); if (m) id = m[2]; }
+      }
+      if (!id || !/^[\w-]{6,20}$/.test(id)) return null;
+      let debut = 0;
+      const t = u.searchParams.get("t") || u.searchParams.get("start");
+      const m2 = t && t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+      if (m2) debut = (+m2[1] || 0) * 3600 + (+m2[2] || 0) * 60 + (+m2[3] || 0);
+      return { id, debut };
+    } catch (e) { return null; }
+  }
+
+  // ---------- Brave ----------
+  const UA = navigator.userAgent || "";
+  const SYSTEME = /android/i.test(UA) ? "android"
+    : (/iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) ? "ios" : "autre";
+  const DANS_BRAVE = typeof navigator.brave !== "undefined"
+    || ((navigator.userAgentData && navigator.userAgentData.brands) || []).some(b => b.brand === "Brave");
+
+  // Lien qui ouvre l'adresse dans Brave, ou null si ce n'est pas possible / pas utile ici
+  function lienBrave(url) {
+    if (!R.ouvrirDansBrave || DANS_BRAVE) return null;
+    try {
+      const u = new URL(url);
+      if (SYSTEME === "android" && !u.hash) // Brave s'il est installé, sinon le lien s'ouvre normalement
+        return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=${u.protocol.slice(0, -1)};package=com.brave.browser;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+      if (SYSTEME === "ios") return "brave://open-url?url=" + encodeURIComponent(url);
+    } catch (e) {}
+    return null;
+  }
+
+  function montrerSurprise(j) {
+    const c = ouvertes[j];
+    if (!c) return;
+    const noeuds = [];
+    if (c.m) noeuds.push(el("p", { class: "mot" }, c.m));
+    const yt = youtube(c.l);
+    const actions = el("div", { class: "actions" });
+    const brave = lienBrave(c.l);
+    if (brave) {
+      // Hors de Brave : pas de lecteur intégré, on envoie la vidéo ou le site vers Brave
+      let hote = "YouTube";
+      if (!yt) { try { hote = new URL(c.l).hostname.replace(/^www\./, ""); } catch (e) {} }
+      const s = el("div", { class: "site" });
+      s.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${yt ? LECTURE : ICONES[2]}</svg>`;
+      const t = el("div");
+      t.append(el("strong", null, yt ? "Une vidéo t'attend" : "Une surprise t'attend"), el("span", null, hote));
+      s.append(t);
+      noeuds.push(s);
+      actions.append(el("a", { class: "bouton", href: brave }, yt ? "Regarder dans Brave" : "Ouvrir dans Brave"));
+      if (SYSTEME === "ios") actions.append(el("a", { class: "bouton second", href: c.l, target: "_blank", rel: "noopener" }, "Ouvrir sans Brave"));
+    } else if (yt) {
+      const v = el("div", { class: "video" });
+      const f = el("iframe", {
+        src: `https://www.youtube-nocookie.com/embed/${yt.id}?rel=0${yt.debut ? "&start=" + yt.debut : ""}`,
+        title: `Vidéo du ${j} décembre`, allowfullscreen: "",
+        allow: "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share",
+        referrerpolicy: "strict-origin-when-cross-origin"
+      });
+      v.append(f);
+      noeuds.push(v);
+      actions.append(el("a", { class: "bouton second", href: c.l, target: "_blank", rel: "noopener" }, "Ouvrir dans YouTube"));
+    } else {
+      let hote = c.l;
+      try { hote = new URL(c.l).hostname.replace(/^www\./, ""); } catch (e) {}
+      const s = el("div", { class: "site" });
+      s.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${ICONES[2]}</svg>`;
+      const t = el("div");
+      t.append(el("strong", null, "Une surprise t'attend"), el("span", null, hote));
+      s.append(t);
+      noeuds.push(s);
+      actions.append(el("a", { class: "bouton", href: c.l, target: "_blank", rel: "noopener" }, "Ouvrir la surprise"));
+    }
+    noeuds.push(actions);
+    ouvrirFenetre(`${j} décembre`, estAujourdhui(j) ? "La surprise du jour" : "Ta surprise", noeuds);
+  }
+
+  function montrerPatience(j, scanne) {
+    const jours = Math.ceil((dateDu(j) - new Date()) / 86400000);
+    const p1 = el("div", { class: "grand-chiffre" }, String(jours));
+    const p2 = el("p", null, jours <= 1 ? "C'est pour demain ! Encore une nuit à attendre." : `Encore ${jours} jours avant de pouvoir ouvrir cette case.`);
+    const p3 = el("p", null, scanne ? "Garde bien ce QR code et rescanne-le ce jour-là." : "Ce jour-là, scanne son QR code pour l'ouvrir.");
+    ouvrirFenetre("Patience…", `Cette case s'ouvrira le ${j} décembre`, [p1, p2, p3]);
+  }
+
+  function montrerAScanner(j) {
+    const p1 = el("p", null, `Pour ouvrir la case du ${j} décembre, scanne son QR code avec l'appareil photo de ton téléphone.`);
+    const p2 = el("p", null, "La porte s'ouvrira toute seule sur cette page.");
+    ouvrirFenetre(`${j} décembre`, "Cette case attend son QR code", [p1, p2]);
+  }
+
+  grille.addEventListener("click", e => {
+    const b = e.target.closest(".case");
+    if (!b) return;
+    const j = +b.dataset.jour;
+    const s = etat(j);
+    if (s === "ouverte") montrerSurprise(j);
+    else if (s === "verrouillee") montrerPatience(j, false);
+    else montrerAScanner(j);
+  });
+
+  // ---------- Confettis ----------
+  function confettis() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const couleurs = ["#e2b24f", "#f5dc9a", "#c8323b", "#2f7a52", "#fbf3e3"];
+    for (let i = 0; i < 44; i++) {
+      const c = document.createElement("span");
+      c.className = "confetti";
+      const ang = Math.random() * Math.PI * 2, dist = 120 + Math.random() * 260;
+      c.style.cssText = `background:${couleurs[i % couleurs.length]};--x:${Math.cos(ang) * dist}px;--y:${Math.sin(ang) * dist * 0.8 + 260}px;--r:${Math.random() * 720 - 360}deg;--d:${1.2 + Math.random() * 0.9}s`;
+      document.body.append(c);
+      setTimeout(() => c.remove(), 2300);
+    }
+  }
+
+  // ---------- Lecture du QR code (#jour.contenu) ----------
+  function decoder(b64) {
+    b64 = b64.replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    const bin = atob(b64);
+    return new TextDecoder().decode(Uint8Array.from(bin, ch => ch.charCodeAt(0)));
+  }
+  function lireQR() {
+    let h = location.hash.slice(1);
+    if (!h) return null;
+    try { h = decodeURIComponent(h); } catch (e) {}
+    const m = h.match(/^(\d{1,2})\.([A-Za-z0-9_-]+)$/);
+    if (!m) return { erreur: true };
+    const j = +m[1];
+    try {
+      const txt = decoder(m[2]);
+      const coupe = txt.indexOf("\n");
+      const lien = (coupe < 0 ? txt : txt.slice(0, coupe)).trim();
+      const mot = coupe < 0 ? "" : txt.slice(coupe + 1).trim();
+      if (j < 1 || j > 24 || !/^https?:\/\/\S+$/i.test(lien)) return { erreur: true };
+      return { j, lien, mot };
+    } catch (e) { return { erreur: true }; }
+  }
+
+  // ---------- Démarrage ----------
+  $("mois").textContent = `Décembre ${R.annee}`;
+  if (R.prenom) {
+    const t = $("titre");
+    t.textContent = "Le calendrier de l'Avent";
+    t.append(el("span", { class: "pour" }, "de " + R.prenom));
+    document.title = `Le calendrier de l'Avent de ${R.prenom}`;
+  }
+
+  // Appelé au chargement, et aussi quand la page est déjà ouverte et qu'un QR code change seulement le #
+  function traiterScan() {
+    ouvertes = Object.assign({}, ouvertes, lire()); // au cas où un autre onglet a ouvert des cases
+    const scan = lireQR();
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    if (scan && voile.classList.contains("ouvert")) { voile.classList.remove("ouvert"); $("fenetre-corps").replaceChildren(); }
+
+    if (scan && !scan.erreur && estArrive(scan.j)) {
+      const nouvelle = !ouvertes[scan.j];
+      ouvertes[scan.j] = { l: scan.lien, m: scan.mot, t: Date.now() };
+      ecrire();
+      if (nouvelle) {
+        dessiner(scan.j); // porte encore fermée…
+        const b = grille.querySelector(`[data-jour="${scan.j}"]`);
+        b.scrollIntoView({ block: "center", behavior: "smooth" });
+        setTimeout(() => { b.className = b.className.replace("a-scanner", "ouverte"); b.querySelector(".marque")?.remove(); }, 650);
+        setTimeout(() => { confettis(); dessiner(); montrerSurprise(scan.j); }, 1800);
+      } else {
+        dessiner();
+        montrerSurprise(scan.j);
+      }
+    } else {
+      dessiner();
+      if (scan && scan.erreur) ouvrirFenetre("Oups", "QR code non reconnu", [el("p", null, "Ce QR code ne correspond à aucune case. Réessaie en le scannant bien à plat, avec un peu de lumière.")]);
+      else if (scan) montrerPatience(scan.j, true);
+    }
+  }
+  traiterScan();
+  addEventListener("hashchange", traiterScan);
+
+  // À minuit, les nouvelles cases deviennent disponibles sans recharger
+  setInterval(() => { if (!voile.classList.contains("ouvert")) dessiner(); }, 60000);
+
+  // ---------- Neige ----------
+  const cv = $("neige"), ctx = cv.getContext && cv.getContext("2d");
+  if (ctx && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    let W, H, flocons = [];
+    const taille = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = innerWidth; H = innerHeight;
+      cv.width = W * dpr; cv.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const n = Math.round(Math.min(90, W * H / 13000));
+      flocons = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 2.2, v: 0.25 + Math.random() * 0.8, o: Math.random() * 6.28, a: 0.35 + Math.random() * 0.5 }));
+    };
+    const boucle = t => {
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = "#fff";
+      for (const f of flocons) {
+        f.y += f.v; f.x += Math.sin(t / 1600 + f.o) * 0.35;
+        if (f.y > H + 5) { f.y = -5; f.x = Math.random() * W; }
+        ctx.globalAlpha = f.a;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
+      }
+      requestAnimationFrame(boucle);
+    };
+    taille();
+    addEventListener("resize", taille);
+    requestAnimationFrame(boucle);
+  }
+}
+</script>
+</body>
+</html>
