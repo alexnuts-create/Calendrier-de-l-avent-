@@ -52,6 +52,12 @@ code{background:#f3e8d2;padding:1px 5px;border-radius:5px;overflow-wrap:anywhere
 .jour b{font:800 28px/1 var(--titre)}.jour span{font-size:13px;color:var(--gris)}
 .champs{display:grid;gap:8px}
 .statut{margin:0;font-size:14px;color:var(--gris);min-height:1.2em}
+.liens{display:grid;gap:8px}
+.lien-ligne{display:flex;gap:8px;align-items:center}
+.lien-ligne input{flex:1}
+button.retirer{flex:none;width:44px;min-height:44px;padding:0;border-radius:50%;background:#f1e5cd;color:var(--rouge);box-shadow:none;font:400 24px/1 var(--texte)}
+button.ajouter{justify-self:start;min-height:40px;padding:0 14px;background:transparent;color:var(--vert);box-shadow:inset 0 0 0 1.5px #b9cdbf;font-size:15px}
+button.ajouter[hidden]{display:none}
 .statut.ok{color:var(--vert)}.statut.err{color:var(--rouge)}.statut.attention{color:#9a6a00}
 
 .boutons{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
@@ -118,7 +124,7 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;border:1.5px s
 
   <section class="etape" id="e2">
     <h2><span class="pastille">2</span>Les 24 surprises</h2>
-    <p>Pour chaque jour, colle le lien d'une vidéo YouTube ou d'un site. Le petit mot s'affichera au-dessus de la surprise ; reste court pour que le QR code reste facile à scanner.</p>
+    <p>Pour chaque jour, colle le lien d'une vidéo YouTube ou d'un site. Tu peux en mettre jusqu'à 3 par jour avec « Ajouter un lien ». Le petit mot s'affichera au-dessus des surprises : reste court pour que le QR code reste facile à scanner.</p>
     <div class="compteur"><div class="barre"><span id="jauge"></span></div><b id="compte">0 sur 24</b></div>
     <ol class="liste" id="liste"></ol>
     <details id="sauve">
@@ -440,18 +446,23 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;border:1.5px s
 <script>
 {
   const CLE = "atelier-calendrier-avent";
+  const MAX = 3; // liens par jour
   const $ = id => document.getElementById(id);
-  const vierge = () => { const c = {}; for (let j = 1; j <= 24; j++) c[j] = { l: "", m: "" }; return { base: "", cases: c }; };
+  const vierge = () => { const c = {}; for (let j = 1; j <= 24; j++) c[j] = { liens: [""], m: "" }; return { base: "", cases: c }; };
   let d = vierge();
   try { const s = JSON.parse(localStorage.getItem(CLE)); if (s && s.cases) d = fusion(s); } catch (e) {}
   if (!d.base && /^https?:$/.test(location.protocol)) d.base = new URL("./", location.href).href;
 
+  // Accepte aussi les anciennes sauvegardes (un seul lien « l » par jour)
   function fusion(s) {
     const r = vierge();
     if (typeof s.base === "string") r.base = s.base;
     for (let j = 1; j <= 24; j++) {
       const c = s.cases && s.cases[j];
-      if (c) { r.cases[j].l = String(c.l || ""); r.cases[j].m = String(c.m || "").slice(0, 80); }
+      if (!c) continue;
+      let liens = Array.isArray(c.liens) ? c.liens : (c.l != null ? [c.l] : []);
+      liens = liens.map(x => String(x == null ? "" : x)).slice(0, MAX);
+      r.cases[j] = { liens: liens.length ? liens : [""], m: String(c.m || "").slice(0, 80) };
     }
     return r;
   }
@@ -482,9 +493,34 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;border:1.5px s
     new TextEncoder().encode(str).forEach(b => bin += String.fromCharCode(b));
     return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
+  // Raccourcit un lien pour alléger le QR code, sans changer sa destination
+  function compacter(url) {
+    url = url.trim();
+    try {
+      const u = new URL(url);
+      const inutiles = [...u.searchParams.keys()].filter(k => ["si", "feature", "pp", "fbclid", "gclid", "igshid"].includes(k) || k.startsWith("utm_"));
+      const h = u.hostname.replace(/^(www|m)\./, "");
+      const yt = h === "youtube.com" && u.pathname === "/watch" && u.searchParams.get("v");
+      if (!inutiles.length && !yt) return url;
+      inutiles.forEach(k => u.searchParams.delete(k));
+      if (yt) {
+        const id = u.searchParams.get("v");
+        u.searchParams.delete("v");
+        const q = u.searchParams.toString();
+        return "https://youtu.be/" + id + (q ? "?" + q : "");
+      }
+      return u.href;
+    } catch (e) { return url; }
+  }
+  const liensJour = j => d.cases[j].liens.map(x => x.trim()).filter(Boolean);
   function contenu(j, base) {
-    const c = d.cases[j], mot = c.m.trim();
-    return base + "#" + j + "." + b64url(c.l.trim() + (mot ? "\n" + mot : ""));
+    const mot = d.cases[j].m.trim();
+    return base + "#" + j + "." + b64url(liensJour(j).map(compacter).concat(mot ? [mot] : []).join("\n"));
+  }
+  // Correction M (plus robuste) tant que le QR reste léger, sinon L pour éviter un QR trop dense
+  function niveau(url) {
+    const m = QR.encode(url, { ecl: "M" });
+    return m.version <= 12 ? { ecl: "M", version: m.version } : { ecl: "L", version: QR.encode(url, { ecl: "L" }).version };
   }
 
   // ---------- Étape 1 ----------
@@ -500,7 +536,7 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;border:1.5px s
     } else { aide.className = "aide ok"; aide.textContent = "Les QR codes renverront vers " + b; }
     return b;
   }
-  champBase.addEventListener("input", () => { d.base = champBase.value.trim(); garder(); majBase(); plus_tard(); });
+  champBase.addEventListener("input", () => { d.base = champBase.value.trim(); garder(); majBase(); tousStatuts(); plus_tard(); });
   champBase.addEventListener("change", () => { const b = normBase(champBase.value); if (b) { champBase.value = b; d.base = b; garder(); } });
 
   // ---------- Étape 2 ----------
@@ -510,42 +546,61 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;border:1.5px s
     return `<li class="ligne" data-j="${j}">
       <div class="jour"><b>${j}</b><span>déc.</span></div>
       <div class="champs">
-        <input type="url" class="lien" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…" aria-label="Lien du ${j} décembre">
+        <div class="liens"></div>
+        <button type="button" class="ajouter">+ Ajouter un lien</button>
         <input type="text" class="msg" maxlength="80" placeholder="Petit mot (facultatif)" aria-label="Petit mot du ${j} décembre">
         <p class="statut" aria-live="polite"></p>
       </div></li>`;
   }).join("");
 
+  function dessinerLiens(li) {
+    const j = li.dataset.j, L = d.cases[j].liens, zone = li.querySelector(".liens");
+    zone.innerHTML = L.map((_, k) => `<div class="lien-ligne">
+        <input type="url" class="lien" data-k="${k}" inputmode="url" autocomplete="off" spellcheck="false"
+          placeholder="${k === 0 ? "https://www.youtube.com/watch?v=…" : "Autre lien : vidéo ou site"}" aria-label="Lien ${k + 1} du ${j} décembre">
+        ${L.length > 1 ? `<button type="button" class="retirer" data-k="${k}" aria-label="Retirer le lien ${k + 1} du ${j} décembre">×</button>` : ""}
+      </div>`).join("");
+    zone.querySelectorAll(".lien").forEach((inp, k) => { inp.value = L[k]; });
+    li.querySelector(".ajouter").hidden = L.length >= MAX;
+    statut(li);
+  }
+
+  function statut(li) {
+    const j = li.dataset.j, p = li.querySelector(".statut");
+    const parts = [];
+    let k = "";
+    li.querySelectorAll(".lien").forEach((inp, n) => {
+      const v = d.cases[j].liens[n].trim();
+      const faux = !!v && !lienValide(v);
+      inp.classList.toggle("err", faux);
+      if (!v) return;
+      if (faux) { parts.push(`Lien ${n + 1} : il doit ressembler à https://…`); k = "err"; }
+      else parts.push(youtube(v) ? "Vidéo YouTube" : "Site : " + new URL(v).hostname.replace(/^www\./, ""));
+    });
+    let t = parts.join(" · ");
+    if (parts.length && k !== "err") {
+      k = "ok";
+      const v = niveau(contenu(j, normBase(d.base) || "https://exemple.github.io/calendrier/")).version;
+      if (v > 13) { t += ". QR code très chargé : raccourcis le petit mot ou retire un lien"; k = "attention"; }
+    }
+    p.textContent = t; p.className = "statut " + k;
+  }
+  const tousStatuts = () => liste.querySelectorAll(".ligne").forEach(statut);
+
   function remplir() {
     liste.querySelectorAll(".ligne").forEach(li => {
-      const j = li.dataset.j;
-      li.querySelector(".lien").value = d.cases[j].l;
-      li.querySelector(".msg").value = d.cases[j].m;
-      statut(li);
+      li.querySelector(".msg").value = d.cases[li.dataset.j].m;
+      dessinerLiens(li);
     });
     champBase.value = d.base;
     majBase();
     compter();
   }
 
-  function statut(li) {
-    const j = li.dataset.j, v = d.cases[j].l.trim(), p = li.querySelector(".statut"), champ = li.querySelector(".lien");
-    let t = "", k = "";
-    if (v && !lienValide(v)) { t = "Ce lien doit ressembler à https://…"; k = "err"; }
-    else if (v) {
-      const base = normBase(d.base) || "https://exemple.github.io/calendrier/";
-      const version = QR.encode(contenu(j, base), { ecl: "M" }).version;
-      t = youtube(v) ? "Vidéo YouTube, elle se lira dans le calendrier" : "Site : " + new URL(v).hostname.replace(/^www\./, "");
-      k = "ok";
-      if (version > 11) { t += ". QR code très chargé : raccourcis le petit mot si possible"; k = "attention"; }
-    }
-    p.textContent = t; p.className = "statut " + k;
-    champ.classList.toggle("err", k === "err");
-  }
-
+  const jourValide = j => { const L = liensJour(j); return L.length > 0 && L.every(lienValide); };
   function compter() {
     let n = 0;
-    for (let j = 1; j <= 24; j++) if (lienValide(d.cases[j].l.trim())) n++;
+    for (let j = 1; j <= 24; j++) if (jourValide(j)) n++;
     $("compte").textContent = `${n} sur 24`;
     $("jauge").style.width = (n / 24 * 100) + "%";
     return n;
@@ -553,15 +608,33 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;border:1.5px s
 
   liste.addEventListener("input", e => {
     const li = e.target.closest(".ligne"); if (!li) return;
-    const j = li.dataset.j;
-    if (e.target.classList.contains("lien")) d.cases[j].l = e.target.value;
-    else d.cases[j].m = e.target.value;
+    const c = d.cases[li.dataset.j];
+    if (e.target.classList.contains("lien")) c.liens[+e.target.dataset.k] = e.target.value;
+    else if (e.target.classList.contains("msg")) c.m = e.target.value;
+    else return;
     garder(); statut(li); compter(); plus_tard();
   });
   liste.addEventListener("change", e => {
     if (!e.target.classList.contains("lien")) return;
     const li = e.target.closest(".ligne"), v = normLien(e.target.value);
-    if (v !== e.target.value) { e.target.value = v; d.cases[li.dataset.j].l = v; garder(); statut(li); compter(); generer(); }
+    if (v !== e.target.value) { e.target.value = v; d.cases[li.dataset.j].liens[+e.target.dataset.k] = v; garder(); statut(li); compter(); generer(); }
+  });
+  liste.addEventListener("click", e => {
+    const li = e.target.closest(".ligne"); if (!li) return;
+    const c = d.cases[li.dataset.j];
+    if (e.target.classList.contains("ajouter")) {
+      if (c.liens.length >= MAX) return;
+      c.liens.push("");
+      dessinerLiens(li);
+      const champs = li.querySelectorAll(".lien");
+      champs[champs.length - 1].focus();
+    } else if (e.target.classList.contains("retirer")) {
+      c.liens.splice(+e.target.dataset.k, 1);
+      if (!c.liens.length) c.liens = [""];
+      dessinerLiens(li);
+      li.querySelector(".lien").focus();
+    } else return;
+    garder(); compter(); plus_tard();
   });
 
   // ---------- Sauvegarde ----------
@@ -595,30 +668,37 @@ textarea{width:100%;min-height:120px;margin-top:10px;padding:10px;border:1.5px s
       alerte.textContent = "";
       return 0;
     }
-    let manquants = [];
+    const manquants = [], aCorriger = [];
     planche.innerHTML = "";
     for (let j = 1; j <= 24; j++) {
       const fig = document.createElement("figure");
       fig.className = "ticket";
       const haut = `<div class="t-haut"><b>${j}</b><span>décembre</span></div>`;
-      if (!lienValide(d.cases[j].l.trim())) {
-        manquants.push(j);
+      const L = liensJour(j);
+      if (!L.length || !L.every(lienValide)) {
+        (L.length ? aCorriger : manquants).push(j);
         fig.classList.add("vide");
-        fig.innerHTML = haut + `<div class="t-qr">Lien à ajouter</div><figcaption>&nbsp;</figcaption>`;
+        fig.innerHTML = haut + `<div class="t-qr">${L.length ? "Lien à corriger" : "Lien à ajouter"}</div><figcaption>&nbsp;</figcaption>`;
       } else {
         const url = contenu(j, base);
-        fig.innerHTML = haut + `<div class="t-qr">${QR.svg(url, { ecl: "M", border: 4 })}</div><figcaption>Scanne-moi !</figcaption>`;
+        fig.innerHTML = haut + `<div class="t-qr">${QR.svg(url, { ecl: niveau(url).ecl, border: 4 })}</div><figcaption>${L.length > 1 ? L.length + " surprises !" : "Scanne-moi !"}</figcaption>`;
         const a = document.createElement("a");
         a.className = "tester"; a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Tester le lien";
         fig.append(a);
       }
       planche.append(fig);
     }
-    alerte.className = "aide" + (manquants.length ? " err" : " ok");
-    alerte.textContent = manquants.length === 24 ? "Ajoute tes liens à l'étape 2 : les QR codes apparaîtront ici."
-      : manquants.length ? `Il manque encore ${manquants.length === 1 ? "le lien du " + manquants[0] : manquants.length + " liens (" + manquants.join(", ") + ")"} : ${manquants.length === 1 ? "ce ticket ne sera pas imprimé" : "ces tickets ne seront pas imprimés"}.`
-      : "Les 24 QR codes sont prêts à imprimer.";
-    return 24 - manquants.length;
+    const liste_ = t => t.length === 1 ? "du " + t[0] : "des " + t.join(", ");
+    const msgs = [];
+    if (manquants.length === 24) msgs.push("Ajoute tes liens à l'étape 2 : les QR codes apparaîtront ici.");
+    else {
+      if (manquants.length) msgs.push(manquants.length > 5 ? `Il manque encore des liens pour ${manquants.length} jours.` : `Il manque encore le lien ${liste_(manquants)} décembre.`);
+      if (aCorriger.length) msgs.push(`Un lien est à corriger pour le ${aCorriger.join(", ")} décembre.`);
+      if (msgs.length) msgs.push("Ces tickets ne seront pas imprimés.");
+    }
+    alerte.className = "aide" + (msgs.length ? " err" : " ok");
+    alerte.textContent = msgs.length ? msgs.join(" ") : "Les 24 QR codes sont prêts à imprimer.";
+    return 24 - manquants.length - aCorriger.length;
   }
 
   $("imprimer").addEventListener("click", () => {

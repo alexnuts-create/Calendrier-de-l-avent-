@@ -19,7 +19,7 @@ const REGLAGES = {
   prenom: "",          // ex. "Marie" → affiche « Le calendrier de l'Avent de Marie »
   annee: 2026,
   verifierDate: true,  // true : une case ne s'ouvre pas avant son jour, même en scannant son QR code
-  ouvrirDansBrave: true // true : les vidéos et les sites s'ouvrent dans Brave (Android : seulement s'il est installé)
+  ouvrirDansBrave: true // true : sur téléphone, les liens s'ouvrent dans Brave (Android : s'il est installé) ; sur ordinateur, bouton « Copier le lien »
 };
 /* =================================================================================== */
 </script>
@@ -133,6 +133,9 @@ footer{max-width:640px;margin:0 auto;padding:26px 18px 40px;text-align:center;co
 .site svg{flex:none;width:44px;height:44px}
 .site strong{display:block;font:700 18px/1.25 var(--titre);color:var(--rouge-fonce);overflow-wrap:anywhere}
 .site span{font-size:15px;color:#6b5646}
+.surprise+.surprise{margin-top:20px;padding-top:20px;border-top:1px dashed #dcc9a4}
+.carte-corps .astuce{margin:18px 0 0;font-size:14px;color:#6b5646}
+.copie{flex:1 1 220px;min-height:48px;padding:8px 12px;border:1.5px solid #d8c6a3;border-radius:12px;background:#fff;color:var(--encre);font:16px var(--texte)}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .bouton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;
   border:0;border-radius:999px;cursor:pointer;text-decoration:none;font:700 16px/1.2 var(--texte);
@@ -310,50 +313,65 @@ footer{max-width:640px;margin:0 auto;padding:26px 18px 40px;text-align:center;co
     return null;
   }
 
-  function montrerSurprise(j) {
-    const c = ouvertes[j];
-    if (!c) return;
-    const noeuds = [];
-    if (c.m) noeuds.push(el("p", { class: "mot" }, c.m));
-    const yt = youtube(c.l);
+  // Sur ordinateur, une page web ne peut pas lancer Brave : on propose de copier le lien
+  const ORDI_HORS_BRAVE = R.ouvrirDansBrave && !DANS_BRAVE && SYSTEME === "autre";
+  const liensDe = c => Array.isArray(c.liens) ? c.liens : (c.l ? [c.l] : []);
+
+  function copier(url, bouton) {
+    const ok = () => { bouton.textContent = "Lien copié !"; setTimeout(() => { bouton.textContent = "Copier le lien"; }, 2500); };
+    const secours = () => { const i = el("input", { class: "copie", readonly: "", "aria-label": "Lien à copier" }); i.value = url; bouton.replaceWith(i); i.select(); };
+    try { navigator.clipboard.writeText(url).then(ok, secours); } catch (e) { secours(); }
+  }
+
+  function blocSurprise(url, j, seul) {
+    const bloc = el("div", { class: "surprise" });
+    const yt = youtube(url), brave = lienBrave(url);
     const actions = el("div", { class: "actions" });
-    const brave = lienBrave(c.l);
-    if (brave) {
-      // Hors de Brave : pas de lecteur intégré, on envoie la vidéo ou le site vers Brave
-      let hote = "YouTube";
-      if (!yt) { try { hote = new URL(c.l).hostname.replace(/^www\./, ""); } catch (e) {} }
-      const s = el("div", { class: "site" });
-      s.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${yt ? LECTURE : ICONES[2]}</svg>`;
-      const t = el("div");
-      t.append(el("strong", null, yt ? "Une vidéo t'attend" : "Une surprise t'attend"), el("span", null, hote));
-      s.append(t);
-      noeuds.push(s);
-      actions.append(el("a", { class: "bouton", href: brave }, yt ? "Regarder dans Brave" : "Ouvrir dans Brave"));
-      if (SYSTEME === "ios") actions.append(el("a", { class: "bouton second", href: c.l, target: "_blank", rel: "noopener" }, "Ouvrir sans Brave"));
-    } else if (yt) {
+    if (yt && !brave) {
       const v = el("div", { class: "video" });
-      const f = el("iframe", {
+      v.append(el("iframe", {
         src: `https://www.youtube-nocookie.com/embed/${yt.id}?rel=0${yt.debut ? "&start=" + yt.debut : ""}`,
         title: `Vidéo du ${j} décembre`, allowfullscreen: "",
         allow: "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share",
         referrerpolicy: "strict-origin-when-cross-origin"
-      });
-      v.append(f);
-      noeuds.push(v);
-      actions.append(el("a", { class: "bouton second", href: c.l, target: "_blank", rel: "noopener" }, "Ouvrir dans YouTube"));
+      }));
+      bloc.append(v);
+      actions.append(el("a", { class: "bouton second", href: url, target: "_blank", rel: "noopener" }, "Ouvrir dans YouTube"));
     } else {
-      let hote = c.l;
-      try { hote = new URL(c.l).hostname.replace(/^www\./, ""); } catch (e) {}
+      let hote = "YouTube";
+      if (!yt) { try { hote = new URL(url).hostname.replace(/^www\./, ""); } catch (e) { hote = url; } }
       const s = el("div", { class: "site" });
-      s.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${ICONES[2]}</svg>`;
+      s.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${yt ? LECTURE : ICONES[2]}</svg>`;
       const t = el("div");
-      t.append(el("strong", null, "Une surprise t'attend"), el("span", null, hote));
+      t.append(el("strong", null, yt ? "Une vidéo t'attend" : seul ? "Une surprise t'attend" : "Un site à découvrir"), el("span", null, hote));
       s.append(t);
-      noeuds.push(s);
-      actions.append(el("a", { class: "bouton", href: c.l, target: "_blank", rel: "noopener" }, "Ouvrir la surprise"));
+      bloc.append(s);
+      if (brave) {
+        // Téléphone hors de Brave : on envoie la vidéo ou le site vers Brave
+        actions.append(el("a", { class: "bouton", href: brave }, yt ? "Regarder dans Brave" : "Ouvrir dans Brave"));
+        if (SYSTEME === "ios") actions.append(el("a", { class: "bouton second", href: url, target: "_blank", rel: "noopener" }, "Ouvrir sans Brave"));
+      } else {
+        actions.append(el("a", { class: "bouton", href: url, target: "_blank", rel: "noopener" }, seul ? "Ouvrir la surprise" : "Ouvrir le site"));
+      }
     }
-    noeuds.push(actions);
-    ouvrirFenetre(`${j} décembre`, estAujourdhui(j) ? "La surprise du jour" : "Ta surprise", noeuds);
+    if (ORDI_HORS_BRAVE) {
+      const b = el("button", { type: "button", class: "bouton second" }, "Copier le lien");
+      b.addEventListener("click", () => copier(url, b));
+      actions.append(b);
+    }
+    bloc.append(actions);
+    return bloc;
+  }
+
+  function montrerSurprise(j) {
+    const c = ouvertes[j];
+    if (!c) return;
+    const liens = liensDe(c);
+    const noeuds = [];
+    if (c.m) noeuds.push(el("p", { class: "mot" }, c.m));
+    liens.forEach(u => noeuds.push(blocSurprise(u, j, liens.length === 1)));
+    if (ORDI_HORS_BRAVE) noeuds.push(el("p", { class: "astuce" }, "Pour regarder dans Brave : copie le lien et colle-le dans la barre d'adresse de Brave, ou ouvre directement ce calendrier dans Brave."));
+    ouvrirFenetre(`${j} décembre`, estAujourdhui(j) ? (liens.length > 1 ? "Les surprises du jour" : "La surprise du jour") : (liens.length > 1 ? "Tes surprises" : "Ta surprise"), noeuds);
   }
 
   function montrerPatience(j, scanne) {
@@ -410,11 +428,13 @@ footer{max-width:640px;margin:0 auto;padding:26px 18px 40px;text-align:center;co
     const j = +m[1];
     try {
       const txt = decoder(m[2]);
-      const coupe = txt.indexOf("\n");
-      const lien = (coupe < 0 ? txt : txt.slice(0, coupe)).trim();
-      const mot = coupe < 0 ? "" : txt.slice(coupe + 1).trim();
-      if (j < 1 || j > 24 || !/^https?:\/\/\S+$/i.test(lien)) return { erreur: true };
-      return { j, lien, mot };
+      // Une ligne par lien, puis le petit mot (les anciens QR codes « lien + mot » marchent aussi)
+      const estLien = x => /^https?:\/\/\S+$/i.test(x);
+      const lignes = txt.split("\n").map(x => x.trim()).filter(Boolean);
+      const liens = lignes.filter(estLien).slice(0, 5);
+      const mot = lignes.filter(x => !estLien(x)).join("\n");
+      if (j < 1 || j > 24 || !liens.length) return { erreur: true };
+      return { j, liens, mot };
     } catch (e) { return { erreur: true }; }
   }
 
@@ -436,7 +456,7 @@ footer{max-width:640px;margin:0 auto;padding:26px 18px 40px;text-align:center;co
 
     if (scan && !scan.erreur && estArrive(scan.j)) {
       const nouvelle = !ouvertes[scan.j];
-      ouvertes[scan.j] = { l: scan.lien, m: scan.mot, t: Date.now() };
+      ouvertes[scan.j] = { liens: scan.liens, m: scan.mot, t: Date.now() };
       ecrire();
       if (nouvelle) {
         dessiner(scan.j); // porte encore fermée…
